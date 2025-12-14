@@ -1,0 +1,334 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local hum = char:WaitForChild("Humanoid")
+local root = char:WaitForChild("HumanoidRootPart")
+
+local speedBoostActive = false
+local speed = 100
+local currentCar = nil
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "SpeedCarGUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 175, 0, 140)
+main.Position = UDim2.new(0.5, -87, 0.12, 0)
+main.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.Visible = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -30, 0, 24)
+title.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+title.BorderSizePixel = 0
+title.Text = "Speed Car"
+title.TextColor3 = Color3.fromRGB(255, 0, 0)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 12
+title.Parent = main
+Instance.new("UICorner", title).CornerRadius = UDim.new(0, 10)
+
+task.spawn(function()
+    local h = 0
+    while title and title.Parent do
+        h = (h + 0.025) % 1
+        title.TextColor3 = Color3.fromHSV(h, 1, 1)
+        task.wait(0.01)
+    end
+end)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 24, 0, 24)
+closeBtn.Position = UDim2.new(1, -24, 0, 0)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeBtn.Text = "×"
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 18
+closeBtn.BorderSizePixel = 0
+closeBtn.Parent = main
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 10)
+
+local iconBtn = Instance.new("TextButton")
+iconBtn.Size = UDim2.new(0, 50, 0, 50)
+iconBtn.Position = UDim2.new(0.5, -25, 0.15, 0)
+iconBtn.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+iconBtn.BackgroundTransparency = 0.7
+iconBtn.BorderSizePixel = 0
+iconBtn.Text = ""
+iconBtn.Visible = false
+iconBtn.Active = true
+iconBtn.Parent = gui
+Instance.new("UICorner", iconBtn).CornerRadius = UDim.new(0, 12)
+
+local iconStroke = Instance.new("UIStroke")
+iconStroke.Color = Color3.new(1, 1, 1)
+iconStroke.Thickness = 4
+iconStroke.Parent = iconBtn
+
+local iconText = Instance.new("TextLabel")
+iconText.Size = UDim2.new(1, 0, 1, 0)
+iconText.BackgroundTransparency = 1
+iconText.Text = "Car"
+iconText.TextColor3 = Color3.new(1, 1, 1)
+iconText.Font = Enum.Font.GothamBold
+iconText.TextSize = 18
+iconText.Parent = iconBtn
+
+local dragging = false
+local dragStart
+local startPos
+local dragInput
+local totalDragDistance = 0
+
+local function updateIconPosition(input)
+    if dragging then
+        local delta = input.Position - dragStart
+        totalDragDistance = delta.Magnitude
+        iconBtn.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end
+
+iconBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = iconBtn.Position
+        dragInput = input
+        totalDragDistance = 0
+        
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End and dragging then
+                dragging = false
+                if totalDragDistance < 10 then
+                    iconBtn.Visible = false
+                    main.Visible = true
+                end
+            end
+        end)
+    end
+end)
+
+iconBtn.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        updateIconPosition(input)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and dragInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        updateIconPosition(input)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input == dragInput then
+        dragging = false
+    end
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    main.Visible = false
+    iconBtn.Visible = true
+end)
+
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(1, -14, 0, 30)
+toggle.Position = UDim2.new(0, 7, 0, 30)
+toggle.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+toggle.Text = "START"
+toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.Font = Enum.Font.GothamBold
+toggle.TextSize = 13
+toggle.BorderSizePixel = 0
+toggle.Parent = main
+Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 7)
+
+local speedDisplay = Instance.new("TextBox")
+speedDisplay.Size = UDim2.new(1, -14, 0, 26)
+speedDisplay.Position = UDim2.new(0, 7, 0, 66)
+speedDisplay.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+speedDisplay.Text = "100"
+speedDisplay.TextColor3 = Color3.fromRGB(0, 255, 255)
+speedDisplay.Font = Enum.Font.GothamBold
+speedDisplay.TextSize = 14
+speedDisplay.BorderSizePixel = 0
+speedDisplay.ClearTextOnFocus = false
+speedDisplay.PlaceholderText = "Enter speed..."
+speedDisplay.Parent = main
+Instance.new("UICorner", speedDisplay).CornerRadius = UDim.new(0, 7)
+
+speedDisplay.FocusLost:Connect(function()
+    local inputSpeed = tonumber(speedDisplay.Text)
+    if inputSpeed and inputSpeed >= 0 then
+        speed = math.floor(inputSpeed)
+        speedDisplay.Text = tostring(speed)
+    else
+        speedDisplay.Text = tostring(speed)
+    end
+end)
+
+local btnFrame = Instance.new("Frame")
+btnFrame.Size = UDim2.new(1, -14, 0, 24)
+btnFrame.Position = UDim2.new(0, 7, 0, 98)
+btnFrame.BackgroundTransparency = 1
+btnFrame.Parent = main
+
+local minusBtn = Instance.new("TextButton")
+minusBtn.Size = UDim2.new(0.48, 0, 1, 0)
+minusBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+minusBtn.Text = "-"
+minusBtn.TextColor3 = Color3.new(1, 1, 1)
+minusBtn.Font = Enum.Font.GothamBold
+minusBtn.TextSize = 20
+minusBtn.BorderSizePixel = 0
+minusBtn.Parent = btnFrame
+Instance.new("UICorner", minusBtn).CornerRadius = UDim.new(0, 7)
+
+local plusBtn = Instance.new("TextButton")
+plusBtn.Size = UDim2.new(0.48, 0, 1, 0)
+plusBtn.Position = UDim2.new(0.52, 0, 0, 0)
+plusBtn.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+plusBtn.Text = "+"
+plusBtn.TextColor3 = Color3.new(1, 1, 1)
+plusBtn.Font = Enum.Font.GothamBold
+plusBtn.TextSize = 20
+plusBtn.BorderSizePixel = 0
+plusBtn.Parent = btnFrame
+Instance.new("UICorner", plusBtn).CornerRadius = UDim.new(0, 7)
+
+minusBtn.MouseButton1Click:Connect(function()
+    speed = math.max(0, speed - 100)
+    speedDisplay.Text = tostring(speed)
+end)
+
+plusBtn.MouseButton1Click:Connect(function()
+    speed = speed + 100
+    speedDisplay.Text = tostring(speed)
+end)
+
+local function findPlayerCar()
+    for _, obj in pairs(workspace:GetDescendants()) do
+        if obj:IsA("VehicleSeat") and obj.Occupant then
+            if obj.Occupant.Parent == char then
+                local carModel = obj.Parent
+                while carModel and not carModel:IsA("Model") do
+                    carModel = carModel.Parent
+                end
+                return carModel, obj
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function applySpeedBoost()
+    local car, seat = findPlayerCar()
+    if not car then return end
+    
+    currentCar = car
+    
+    for _, obj in pairs(car:GetDescendants()) do
+        if obj:IsA("ModuleScript") and obj.Name == "Tuner" then
+            local success, tunerData = pcall(function()
+                return require(obj)
+            end)
+            
+            if success and tunerData then
+                if tunerData.SpeedLimit then
+                    tunerData.SpeedLimit = speed
+                end
+                if tunerData.AutoUpThresh then
+                    tunerData.AutoUpThresh = speed * 0.5
+                end
+                if tunerData.AutoDownThresh then
+                    tunerData.AutoDownThresh = speed * 3.5
+                end
+            end
+        end
+        
+        if obj:IsA("VehicleSeat") then
+            obj.MaxSpeed = speed
+        end
+    end
+end
+
+local function removeSpeedBoost()
+    if not currentCar then return end
+    
+    for _, obj in pairs(currentCar:GetDescendants()) do
+        if obj:IsA("ModuleScript") and obj.Name == "Tuner" then
+            local success, tunerData = pcall(function()
+                return require(obj)
+            end)
+            
+            if success and tunerData then
+                if tunerData.SpeedLimit then
+                    tunerData.SpeedLimit = 300
+                end
+                if tunerData.AutoUpThresh then
+                    tunerData.AutoUpThresh = 150
+                end
+                if tunerData.AutoDownThresh then
+                    tunerData.AutoDownThresh = 1050
+                end
+            end
+        end
+        
+        if obj:IsA("VehicleSeat") then
+            obj.MaxSpeed = 300
+        end
+    end
+    
+    currentCar = nil
+end
+
+toggle.MouseButton1Click:Connect(function()
+    speedBoostActive = not speedBoostActive
+    if speedBoostActive then
+        applySpeedBoost()
+        toggle.Text = "STOP"
+        toggle.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+    else
+        removeSpeedBoost()
+        toggle.Text = "START"
+        toggle.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if speedBoostActive then
+        local car, seat = findPlayerCar()
+        if car then
+            applySpeedBoost()
+        end
+    end
+end)
+
+hum.Died:Connect(function()
+    speedBoostActive = false
+    removeSpeedBoost()
+end)
+
+player.CharacterAdded:Connect(function(c)
+    char = c
+    hum = c:WaitForChild("Humanoid")
+    root = c:WaitForChild("HumanoidRootPart")
+    speedBoostActive = false
+    currentCar = nil
+end)
